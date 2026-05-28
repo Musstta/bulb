@@ -1,0 +1,157 @@
+[
+    {
+        "server": "cn",
+        "homes": [
+            {
+                "home_id": "680001808707",
+                "home_owner": 6496900539,
+                "devices": []
+            }
+        ]
+    },
+    {
+        "server": "de",
+        "homes": [
+            {
+                "home_id": "680001111136",
+                "home_owner": 6496900539,
+                "devices": []
+            }
+        ]
+    },
+    {
+        "server": "us",
+        "homes": [
+            {
+                "home_id": "680001013833",
+                "home_owner": 6496900539,
+                "devices": [
+                    {
+                        "did": "250002319",
+                        "uid": 6496900539,
+                        "token": "fd93098cedc7346a69b0d232024c82bb",
+                        "name": "Light",
+                        "pid": 0,
+                        "localip": "10.59.169.156",
+                        "mac": "54:48:E6:3D:12:0F",
+                        "ssid": "GoonLagoon",
+                        "bssid": "24:F5:A2:C4:AD:09",
+                        "rssi": -79,
+                        "longitude": "0.00000000",
+                        "latitude": "0.00000000",
+                        "city_id": 188,
+                        "show_mode": 1,
+                        "model": "yeelink.light.color5",
+                        "permitLevel": 16,
+                        "isOnline": true,
+                        "spec_type": "urn:miot-spec-v2:device:light:0000A001:yeelink-color5:1",
+                        "extra": {
+                            "isSetPincode": 0,
+                            "pincodeType": 0,
+                            "fw_version": "2.0.8_0022",
+                            "isSubGroup": false,
+                            "showGroupMember": false,
+                            "split": {},
+                            "channel": [
+                                1
+                            ]
+                        },
+                        "orderTime": 1747627719,
+                        "freqFlag": true,
+                        "hide_mode": 0,
+                        "comFlag": 129,
+                        "carPicInfo": ""
+                    },
+                    {
+                        "did": "706339493",
+                        "uid": 6496900539,
+                        "token": "70db5d979903614b20c86583fcb47499",
+                        "name": "Rumberita",
+                        "pid": 0,
+                        "localip": "10.59.169.107",
+                        "mac": "D4:F0:EA:51:18:E8",
+                        "ssid": "GoonLagoon",
+                        "bssid": "24:F5:A2:C4:AD:09",
+                        "rssi": -46,
+                        "longitude": "0.00000000",
+                        "latitude": "0.00000000",
+                        "city_id": 188,
+                        "show_mode": 1,
+                        "model": "xiaomi.vacuum.b112",
+                        "permitLevel": 16,
+                        "isOnline": true,
+                        "spec_type": "urn:miot-spec-v2:device:vacuum:0000A006:xiaomi-b112:1",
+                        "extra": {
+                            "isSetPincode": 0,
+                            "pincodeType": 0,
+                            "fw_version": "2.2.4_0052",
+                            "mcu_version": "0097",
+                            "isSubGroup": false,
+                            "showGroupMember": false,
+                            "split": {},
+                            "channel": [
+                                1
+                            ]
+                        },
+                        "orderTime": 1740545624,
+                        "freqFlag": true,
+                        "hide_mode": 0,
+                        "cnt": 8,
+                        "comFlag": 129,
+                        "carPicInfo": ""
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "server": "ru",
+        "homes": [
+            {
+                "home_id": "44255",
+                "home_owner": 6496900539,
+                "devices": []
+            }
+        ]
+    },
+    {
+        "server": "tw",
+        "homes": [
+            {
+                "home_id": "680001161621",
+                "home_owner": 6496900539,
+                "devices": []
+            }
+        ]
+    },
+    {
+        "server": "sg",
+        "homes": [
+            {
+                "home_id": "680001161621",
+                "home_owner": 6496900539,
+                "devices": []
+            }
+        ]
+    },
+    {
+        "server": "in",
+        "homes": [
+            {
+                "home_id": "680001161621",
+                "home_owner": 6496900539,
+                "devices": []
+            }
+        ]
+    },
+    {
+        "server": "i2",
+        "homes": [
+            {
+                "home_id": "19484",
+                "home_owner": 6496900539,
+                "devices": []
+            }
+        ]
+    }
+]
