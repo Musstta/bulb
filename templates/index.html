@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bulb Controller</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}?v=2" />
+    <script>
+        window.BULB_BOOT = {
+            initial: {{ {"state": state, "connected": connected, "updated": state_updated}|tojson }},
+            defaultPresets: {{ default_presets|tojson }},
+            ctMin: {{ ct_min|tojson }},
+            ctMax: {{ ct_max|tojson }},
+            deviceModel: {{ device_model|tojson }},
+            colorHex: {{ color_hex|tojson }},
+            lightMode: {{ light_mode|tojson }}
+        };
+    </script>
+    <script defer src="{{ url_for('static', filename='vendor/gsap-3.15.0.min.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='vendor/iro-5.5.2.min.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/live-color.js') }}?v=2"></script>
+    <script defer src="{{ url_for('static', filename='js/app.js') }}?v=2"></script>
+</head>
+<body>
+    <header class="app-header">
+        <p class="eyebrow">Smart Home</p>
+        <h1>Bulb Controller</h1>
+        <p class="subhead">{{ device_ip }}</p>
+    </header>
+
+    <main class="layout">
+        {% with flash_messages = get_flashed_messages(with_categories=true) %}
+            {% if flash_messages %}
+                <div class="flashes">
+                    {% for category, message in flash_messages %}
+                        {% if message is sequence and message is not string %}
+                            <div class="flash {{ message[0] }}">{{ message[1] }}</div>
+                        {% else %}
+                            <div class="flash {{ category }}">{{ message }}</div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <section class="remote-shell">
+            <div class="remote-inner">
+                <div class="status-row">
+                    <div class="status-main">
+                        <span id="status-dot" class="status-dot {{ 'online' if connected else '' }}"></span>
+                        <div class="status-text">
+                            <span>Status</span>
+                            <strong id="connection-state">{{ 'Online' if connected else 'Offline' }}</strong>
+                        </div>
+                    </div>
+                    <span class="ip-pill">{{ 'LAN' if connected else 'Retrying' }}</span>
+                </div>
+
+                <div class="power-wrap">
+                    <form id="power-form" method="post" action="{{ url_for('handle_command') }}" data-async="true" data-action-label="Power">
+                        <input type="hidden" name="action" value="power_toggle" />
+                        <input type="hidden" id="power-target" name="target" value="{{ 'off' if current_power == 'on' else 'on' }}" />
+                        <button id="power-button" class="power-button {{ 'is-on' if current_power == 'on' else '' }}" type="submit">
+                            <span class="glyph">&#x23FB;</span>
+                            <span id="power-button-label" class="label">{{ 'On' if current_power == 'on' else 'Off' }}</span>
+                        </button>
+                    </form>
+                </div>
+
+                <div class="control-column">
+                    <form id="tune-form" class="control-panel" method="post" action="{{ url_for('handle_command') }}" data-async="true" data-action-label="Apply">
+                        <input type="hidden" name="action" value="light_tune" />
+                        <p class="panel-title">Brightness</p>
+                        <div class="brightness-row">
+                            <strong id="brightness-value">{{ brightness_value }}</strong>
+                            <span>%</span>
+                        </div>
+                        <div class="slider-wrap">
+                            <input
+                                type="range"
+                                id="brightness-slider"
+                                min="1"
+                                max="100"
+                                name="brightness"
+                                value="{{ brightness_value }}"
+                            />
+                        </div>
+
+                        <input type="hidden" id="light-mode" name="light_mode" value="{{ light_mode }}" />
+                        <div class="mode-switch">
+                            <button type="button" class="mode-btn {{ 'active' if light_mode == 'temperature' else '' }}" data-mode="temperature">Temp</button>
+                            <button type="button" class="mode-btn {{ 'active' if light_mode == 'color' else '' }}" data-mode="color">Color</button>
+                        </div>
+
+                        <div id="temperature-block" class="tune-block {{ '' if light_mode == 'temperature' else 'hidden' }}">
+                            <div class="tune-head">
+                                <label for="temperature-slider">Temperature</label>
+                                <span id="temperature-value">{{ temperature_value }} K</span>
+                            </div>
+                            <div class="slider-wrap">
+                                <input
+                                    type="range"
+                                    id="temperature-slider"
+                                    min="{{ ct_min }}"
+                                    max="{{ ct_max }}"
+                                    step="50"
+                                    name="temperature"
+                                    value="{{ temperature_value }}"
+                                />
+                            </div>
+                        </div>
+
+                        <div id="color-block" class="tune-block {{ '' if light_mode == 'color' else 'hidden' }}">
+                            <div class="tune-head">
+                                <label for="color-picker">Color</label>
+                                <span id="color-chip" class="color-chip"></span>
+                            </div>
+                            <input type="color" id="color-picker" name="color" value="{{ color_hex }}" />
+                            <input type="hidden" id="color-value" name="color_value" value="{{ color_hex }}" />
+                        </div>
+
+                        <div class="preset-head">
+                            <span>Presets</span>
+                            <button type="button" id="preset-edit-toggle" class="utility-btn preset-edit-btn">Edit</button>
+                        </div>
+                        <div id="preset-grid" class="preset-grid"></div>
+                        <p id="preset-hint" class="preset-hint">Tap preset, then apply.</p>
+                        <button class="apply-btn" type="submit">Apply</button>
+                    </form>
+
+                    <div class="stats-grid">
+                        <div class="stat">
+                            <span>Mode</span>
+                            <strong id="mode-value">{{ mode_label if not state.error else '--' }}</strong>
+                        </div>
+                        <div class="stat">
+                            <span>Temp</span>
+                            <strong id="ct-value">{{ (state.ct ~ ' K') if (not state.error and state.ct is not none) else '--' }}</strong>
+                        </div>
+                        <div class="stat">
+                            <span>Updated</span>
+                            <strong id="last-updated">{{ state_updated or 'Waiting' }}</strong>
+                        </div>
+                    </div>
+
+                    <p id="inline-note" class="inline-note {{ 'error' if state.error else '' }}">
+                        {{ state.error if state.error else '' }}
+                    </p>
+
+                    <div class="utility-row">
+                        <span>Tools</span>
+                        <form id="reconnect-form" method="post" action="{{ url_for('reconnect') }}" data-async="true" data-action-label="Reconnect">
+                            <button type="submit" class="utility-btn">Reconnect</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="toast" class="toast hidden">
+        <span id="toast-text">Ready</span>
+    </div>
+
+    <footer>Local Control</footer>
+</body>
+</html>
