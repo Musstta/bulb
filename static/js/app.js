@@ -38,6 +38,12 @@ let lastConnected = Boolean(initialStateData.connected);
 let isSubmitting = false;
 let presetEditMode = false;
 let presets = [];
+let colorWheel = null;
+let isWheelActive = false;
+let isSyncingWheel = false;
+
+const motionOK = () =>
+    Boolean(window.gsap) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function showToast(text, tone = "info", duration = 1500) {
     if (!toast || !toastText) return;
@@ -91,6 +97,10 @@ function formatUpdated(value) {
 
 function kelvinToPreviewHex(value) {
     const k = clampNumber(value, ctMin, ctMax, Math.round((ctMin + ctMax) / 2));
+    if (window.LiveColor) {
+        const [r, g, b] = window.LiveColor.kelvinToRgb(k);
+        return window.LiveColor.hexFromTriplet(r, g, b);
+    }
     const ratio = (k - ctMin) / Math.max(ctMax - ctMin, 1);
     const warm = [230, 124, 29];
     const cool = [221, 232, 255];
@@ -114,12 +124,35 @@ function applyPowerState(power) {
     if (powerTarget) powerTarget.value = isOn ? "off" : "on";
 }
 
+function updateSliderFill(slider) {
+    if (!slider) return;
+    const min = Number(slider.min) || 0;
+    const max = Number(slider.max) || 100;
+    const pct = ((Number(slider.value) - min) / Math.max(max - min, 1)) * 100;
+    slider.style.setProperty("--pct", `${pct}%`);
+}
+
+// Instant ambient preview of what the user is dialing in, before Apply.
+function previewLive() {
+    if (!window.LiveColor) return;
+    const isOn = powerButton ? powerButton.classList.contains("is-on") : false;
+    window.LiveColor.update({
+        power: isOn ? "on" : "off",
+        colorMode: lightModeField && lightModeField.value === "color" ? 1 : 2,
+        rgb: colorValueField ? colorValueField.value : undefined,
+        ct: temperatureSlider ? temperatureSlider.value : undefined,
+        bright: brightnessSlider ? brightnessSlider.value : undefined,
+        connected: lastConnected,
+    });
+}
+
 function applyBrightness(value, overwrite = false) {
     if (value === undefined || value === null) return;
     if (brightnessValue) brightnessValue.textContent = String(value);
     if (brightnessSlider && (overwrite || document.activeElement !== brightnessSlider)) {
         brightnessSlider.value = String(value);
     }
+    updateSliderFill(brightnessSlider);
 }
 
 function applyTemperature(value, overwrite = false) {
@@ -129,6 +162,7 @@ function applyTemperature(value, overwrite = false) {
     if (temperatureSlider && (overwrite || document.activeElement !== temperatureSlider)) {
         temperatureSlider.value = String(temperature);
     }
+    updateSliderFill(temperatureSlider);
 }
 
 function applyColor(value, overwrite = false) {
@@ -139,6 +173,15 @@ function applyColor(value, overwrite = false) {
     }
     if (colorValueField) {
         colorValueField.value = hex;
+    }
+    if (colorWheel && !isWheelActive) {
+        isSyncingWheel = true;
+        try {
+            colorWheel.color.hexString = hex;
+        } catch (_error) {
+            /* invalid hex — keep wheel as-is */
+        }
+        isSyncingWheel = false;
     }
 }
 
@@ -206,6 +249,7 @@ function applyPreset(preset) {
     } else {
         applyColor(preset.color, true);
     }
+    previewLive();
     if (navigator.vibrate) navigator.vibrate(8);
     showToast(`${preset.name} loaded`, "warn", 800);
 }
@@ -258,6 +302,13 @@ function renderPresetGrid() {
         button.append(name, meta);
 
         button.addEventListener("click", () => {
+            if (motionOK()) {
+                window.gsap.fromTo(
+                    button,
+                    { scale: 0.94 },
+                    { scale: 1, duration: 0.3, ease: "back.out(2.5)", clearProps: "scale" },
+                );
+            }
             if (presetEditMode) {
                 saveCurrentToPreset(index);
             } else {
@@ -307,6 +358,17 @@ function renderState(payload) {
     }
 
     lastConnected = connected;
+
+    if (window.LiveColor) {
+        window.LiveColor.update({
+            power: state.power,
+            colorMode: state.color_mode,
+            rgb: state.rgb,
+            ct: state.ct,
+            bright: state.bright,
+            connected,
+        });
+    }
 }
 
 function schedulePoll(delayMs) {
@@ -453,18 +515,21 @@ function attachAsyncForm(form) {
 if (brightnessSlider) {
     brightnessSlider.addEventListener("input", (event) => {
         applyBrightness(event.target.value, true);
+        previewLive();
     });
 }
 
 if (temperatureSlider) {
     temperatureSlider.addEventListener("input", (event) => {
         applyTemperature(event.target.value, true);
+        previewLive();
     });
 }
 
 if (colorPicker) {
     colorPicker.addEventListener("input", (event) => {
         applyColor(event.target.value, true);
+        previewLive();
     });
 }
 
@@ -472,6 +537,7 @@ modeButtons.forEach((button) => {
     button.addEventListener("click", () => {
         const mode = button.dataset.mode === "color" ? "color" : "temperature";
         setLightMode(mode);
+        previewLive();
         if (navigator.vibrate) navigator.vibrate(6);
     });
 });
@@ -488,9 +554,60 @@ presets = loadPresets();
 renderPresetGrid();
 setLightMode(lightModeField ? lightModeField.value : "temperature");
 
+if (window.LiveColor && temperatureSlider) {
+    temperatureSlider.style.setProperty("--ct-track", window.LiveColor.kelvinGradientCSS(ctMin, ctMax, 7));
+}
+updateSliderFill(brightnessSlider);
+updateSliderFill(temperatureSlider);
+
+// Premium color wheel (iro.js); the native <input type=color> stays in the
+// DOM as a no-JS fallback and keeps carrying the "color" form field.
+const iroMount = document.getElementById("iro-mount");
+if (window.iro && iroMount) {
+    const mountWidth = iroMount.clientWidth || (colorBlock ? colorBlock.clientWidth : 0);
+    colorWheel = new window.iro.ColorPicker(iroMount, {
+        width: Math.max(200, Math.min(280, mountWidth || 260)),
+        color: (colorValueField && colorValueField.value) || "#ffffff",
+        layout: [
+            { component: window.iro.ui.Wheel },
+            { component: window.iro.ui.Slider, options: { sliderType: "value" } },
+        ],
+        handleRadius: 11,
+        wheelLightness: false,
+        borderWidth: 0,
+        margin: 14,
+    });
+    if (colorBlock) colorBlock.classList.add("iro-active");
+    colorWheel.on("input:start", () => {
+        isWheelActive = true;
+    });
+    colorWheel.on("input:end", () => {
+        isWheelActive = false;
+    });
+    colorWheel.on("color:change", (color) => {
+        if (isSyncingWheel) return;
+        const hex = color.hexString;
+        if (colorPicker) colorPicker.value = hex;
+        if (colorValueField) colorValueField.value = hex;
+        if (colorChip) colorChip.style.background = hex;
+        previewLive();
+    });
+}
+
 attachAsyncForm(document.getElementById("power-form"));
 attachAsyncForm(tuneForm);
 attachAsyncForm(document.getElementById("reconnect-form"));
 
 renderState(initialStateData);
 fetchState(!lastConnected);
+
+if (motionOK()) {
+    const tl = window.gsap.timeline({ defaults: { ease: "power3.out" } });
+    tl.from(".app-header", { y: -14, autoAlpha: 0, duration: 0.5 })
+        .from(".hero-panel", { y: 18, autoAlpha: 0, duration: 0.55 }, "-=0.3")
+        .from(".control-panel", { y: 16, autoAlpha: 0, duration: 0.5 }, "-=0.35")
+        .from(".meta-panel > *", { y: 14, autoAlpha: 0, duration: 0.45, stagger: 0.06 }, "-=0.3")
+        .from(".preset-btn", { y: 10, autoAlpha: 0, duration: 0.35, stagger: 0.04 }, "-=0.35");
+}
+
+window.BulbApp = { renderState, fetchState };
